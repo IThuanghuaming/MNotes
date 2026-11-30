@@ -1,5 +1,7 @@
 # MNotes 桌面试用版验收报告
 
+本报告记录开源发布前的本机试用。v0.1.0 公开下载包从首发源码重新构建，文件哈希请以 [Release 的 SHA256SUMS.txt](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.0/SHA256SUMS.txt) 为准。
+
 验收日期：2026-11-30（当天三轮）。状态只用三种：**通过**、**失败**、**尚未执行**。
 
 ## 结论
