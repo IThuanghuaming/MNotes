@@ -1,0 +1,59 @@
+{
+  "name": "mnotes",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "node lib/local-server.mjs dev",
+    "build": "next build --webpack",
+    "start": "node lib/local-server.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "desktop:stage": "node desktop/scripts/build.mjs stage",
+    "desktop:start": "node desktop/scripts/build.mjs start",
+    "desktop:make": "node desktop/scripts/build.mjs make",
+    "desktop:test": "playwright test --config desktop/playwright.config.ts"
+  },
+  "dependencies": {
+    "@tiptap/core": "^3.20.0",
+    "@tiptap/extension-code-block-lowlight": "^3.35.0",
+    "@tiptap/extension-image": "^3.35.0",
+    "@tiptap/extension-list": "^3.35.0",
+    "@tiptap/extension-mathematics": "^3.35.0",
+    "@tiptap/extension-table": "^3.35.0",
+    "@tiptap/pm": "^3.20.0",
+    "@tiptap/react": "^3.20.0",
+    "@tiptap/starter-kit": "^3.20.0",
+    "better-sqlite3": "^12.6.0",
+    "docx": "^9.16.0",
+    "drizzle-orm": "^0.45.0",
+    "fflate": "^0.8.3",
+    "jsdom": "^27.0.0",
+    "katex": "^0.16.47",
+    "lowlight": "^3.3.0",
+    "lucide-react": "^0.577.0",
+    "mammoth": "^1.13.0",
+    "markdown-it": "^14.1.0",
+    "next": "^16.2.0",
+    "playwright-core": "^1.65.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "unpdf": "^1.4.0",
+    "word-extractor": "^1.0.4",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/jsdom": "^21.1.7",
+    "@types/markdown-it": "^14.1.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0"
+  }
+}
