@@ -22,7 +22,10 @@ module.exports = {
     ignore: [/^\/forge\.config\.cjs$/, /^\/icon\.(ico|icns)$/],
     // app-update.yml 只在配置了更新地址时存在。
     extraResource: ["node", "server", "tools", "app-update.yml"].map(name => path.join(resources, name)).filter(fs.existsSync),
-    download: { cacheRoot: path.join(__dirname, "..", "..", ".cache", "electron") },
+    download: {
+      cacheRoot: path.join(__dirname, "..", "..", ".cache", "electron"),
+      checksums: require("electron/checksums.json"),
+    },
     win32metadata: { CompanyName: "MNotes", ProductName: "MNotes", FileDescription: "MNotes" },
   },
   makers: [
