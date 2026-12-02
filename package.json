@@ -40,6 +40,7 @@
     "playwright-core": "^1.65.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "semver": "^7.8.6",
     "unpdf": "^1.4.0",
     "word-extractor": "^1.0.4",
     "xlsx": "^0.18.5"

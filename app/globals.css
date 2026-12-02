@@ -348,11 +348,10 @@ input, textarea, .note-body { caret-color: var(--accent); }
 }
 
 /* ===== Native View Transitions ===== */
+/* Keep persistent window chrome live while named page content transitions. */
+:root { view-transition-name: none; }
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-::view-transition-group(workspace-sidebar) { animation: none; z-index: 30; }
-::view-transition-old(workspace-sidebar) { display: none; }
-::view-transition-new(workspace-sidebar) { animation: none; }
 ::view-transition-old(.page-exit) { animation: 200ms cubic-bezier(0.4, 0, 0.2, 1) both mnotes-page-out; }
 ::view-transition-new(.page-enter) { animation: var(--content-duration) var(--ease) both mnotes-page-in; }
 
@@ -577,6 +576,7 @@ input, textarea, .note-body { caret-color: var(--accent); }
 
 .library-collapsed { flex: 0 0 64px; min-width: 0; padding-inline: 12px; }
 .library-collapsed .library-brand { flex-direction: column; gap: 10px; margin-bottom: 12px; padding-inline: 0; }
+.library-collapsed .library-brand .brand { align-self: flex-start; margin: 4px 0 0 10px; }
 .library-collapsed .library-top-actions { flex-direction: column; gap: 6px; }
 .library-collapsed .brand-name, .library-collapsed .new-note-label { display: none; }
 
@@ -1394,7 +1394,44 @@ body:has(.note-color-panel) .ask-selection { visibility: hidden; }
 .data-actions .gx-btn { flex: none; }
 .data-buttons { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
 .data-path { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.settings-stack { display: grid; gap: 28px; }
+.about-page { display: grid; gap: 20px; }
+.about-page h2 { margin: 0; font-size: 1.15rem; font-weight: 680; }
+.about-page p { margin: 5px 0 0; color: var(--muted); font-size: 0.875rem; line-height: 1.65; }
+.about-app { overflow: hidden; }
+.about-identity, .about-app-details, .about-support, .about-directory { padding: 20px clamp(16px, 2.5vw, 28px); }
+.about-identity { display: flex; align-items: center; gap: 16px; padding-block: 24px; background: var(--accent-surface); }
+.about-identity .brand-mark { width: 48px; height: 48px; }
+.about-identity h2 { font-size: 1.65rem; line-height: 1.15; letter-spacing: -0.03em; }
+.about-identity p { color: var(--ink-soft); }
+.about-app-details, .about-support, .about-directory-header, .about-list-header {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px;
+}
+.about-version-row, .about-links, .about-release, .about-support h2, .about-people li, .about-list-status {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.about-version-row { gap: 8px 16px; }
+.about-version-row span, .about-support-note, .about-count { color: var(--muted); font-size: 0.84rem; }
+.about-version-row strong { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+.about-release { order: 1; flex-basis: 100%; color: var(--accent-strong); font-size: 0.875rem; }
+.about-release:empty, .about-list-status:empty { display: none; }
+.about-support h2 svg { color: var(--accent); }
+.support-qr { display: block; box-sizing: border-box; width: min(100%, 280px, 48dvh); aspect-ratio: 1; object-fit: contain; margin: 8px auto; padding: 20px; background: white; }
+.about-people small { color: var(--muted); }
+.about-directory { border-top: 1px solid var(--line); }
+.about-directory-header { justify-content: flex-start; gap: 8px 14px; }
+.about-count { font-variant-numeric: tabular-nums; }
+.about-list-header { margin-top: 16px; }
+.about-list-header h3 { margin: 0; color: var(--ink-soft); font-size: 0.875rem; font-weight: 600; }
+.about-people { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 12px 0 0; padding: 0; list-style: none; }
+.about-people[data-expanded="true"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); }
+.about-people li { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-wrap: anywhere; color: var(--ink-soft); font-size: 0.875rem; }
+.about-list-status { margin-top: 16px; color: var(--muted); font-size: 0.84rem; }
+.about-list-status + button { margin-top: 10px; }
+@media (max-width: 640px) {
+  .about-app-details, .about-support { align-items: flex-start; flex-direction: column; }
+  .about-release { order: 0; }
+  .about-page .gx-btn { min-height: 44px; }
+}
 .data-notice { margin: 0; min-height: 1.3em; color: var(--ok-ink); font-size: 0.83rem; font-weight: 500; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .data-actions li { flex-direction: column; align-items: flex-start; gap: 10px; } }
 

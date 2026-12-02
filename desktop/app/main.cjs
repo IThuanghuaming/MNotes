@@ -116,7 +116,7 @@ function start() {
   };
   ipcMain.handle("desktop:backup-library", trusted(backupNow));
   ipcMain.handle("desktop:import-library", trusted(importLibrary));
-  ipcMain.handle("desktop:open-data-folder", trusted(() => void shell.openPath(paths.userData)));
+  ipcMain.handle("desktop:open-data-folder", trusted(openDataFolder));
   ipcMain.handle("desktop:get-info", trusted(() => ({
     version: app.getVersion(),
     dataDir: paths.userData,
@@ -246,6 +246,11 @@ function isAppUrl(url) {
 
 function openExternal(url) {
   if (/^(https?|mailto):/i.test(url) && !isAppUrl(url)) void shell.openExternal(url);
+}
+
+async function openDataFolder() {
+  const error = await shell.openPath(paths.dataDir);
+  if (error) await ask({ type: "error", message: "无法打开数据目录", detail: error, buttons: ["好"] });
 }
 
 function fromApp(event) {
@@ -625,7 +630,7 @@ function buildMenu() {
     submenu: [
       { label: "导入笔记库快照…", click: () => void importLibrary() },
       { label: "备份当前笔记库", click: () => void backupNow() },
-      { label: "打开数据文件夹", click: () => void shell.openPath(paths.userData) },
+      { label: "打开数据文件夹", click: () => void openDataFolder() },
       ...(isMac ? [] : [{ type: "separator" }, { label: "退出", role: "quit" }]),
     ],
   };
