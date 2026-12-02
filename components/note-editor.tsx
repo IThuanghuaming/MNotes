@@ -956,13 +956,6 @@ export function NoteEditor({
             >
               <ListTree size={15} />目录
             </GalaxySurfaceButton>
-            <div className="save-state" data-state={saveStatus} role="status">
-              {saveStatus === "saved" ? <Check size={15} /> : saveStatus === "error" || saveStatus === "conflict" ? <CircleAlert size={15} /> : <Cloud size={15} />}
-              <span>{saveStatus === "error" && saveError ? saveError : labels[saveStatus]}</span>
-              {saveStatus === "error" && <button className="text-button" onClick={onRetry}>重试</button>}
-            </div>
-          </div>
-          <div className="editor-actions">
             <GalaxySurfaceButton
               className="assistant-toggle"
               active={assistantOpen}
@@ -971,6 +964,8 @@ export function NoteEditor({
             >
               <Sparkles size={15} />AI 助手
             </GalaxySurfaceButton>
+          </div>
+          <div className="editor-actions">
             <GalaxySurfaceButton
               type="button"
               className="editor-more-toggle"
@@ -1181,6 +1176,11 @@ export function NoteEditor({
           </div>
         </div>
         <footer className="editor-footer" aria-label="笔记信息">
+          <div className="save-state" data-state={saveStatus} role="status">
+            {saveStatus === "saved" ? <Check size={15} /> : saveStatus === "error" || saveStatus === "conflict" ? <CircleAlert size={15} /> : <Cloud size={15} />}
+            <span>{saveStatus === "error" && saveError ? saveError : labels[saveStatus]}</span>
+            {saveStatus === "error" && <button className="text-button" onClick={onRetry}>重试</button>}
+          </div>
           {switching && <span className="note-switch-status" role="status">正在切换笔记…</span>}
           <span>{(tools?.words ?? 0).toLocaleString("zh-CN")} 字</span>
           <time dateTime={new Date(note.updatedAt).toISOString()}>修改于 {stamp.format(note.updatedAt)}</time>

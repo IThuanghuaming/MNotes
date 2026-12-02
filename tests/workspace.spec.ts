@@ -1346,11 +1346,17 @@ test("中小屏保留正文宽度，并可从抽屉打开目录、笔记列表�
   await library(page).locator(".note-row-main", { hasText: "响应式编排验收" }).click();
   await openAssistant(page);
 
-  for (const width of [1440, 1280, 1024, 820, 768, 390, 320]) {
+  for (const width of [1600, 1440, 1280, 1024, 820, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const minWidth = width === 1024 || width === 1280 ? 500 : width > 780 ? 385 : width - 50;
     await expect.poll(() => body(page).evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(minWidth);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (width >= 960) {
+      await expect.poll(() => page.evaluate(() => {
+        const bottom = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().bottom;
+        return [bottom(".editor-header") - bottom(".assistant-header"), bottom(".format-bar") - bottom(".assistant-writing")];
+      })).toEqual([0, 0]);
+    }
     if (width === 1024) {
       const assistant = page.getByRole("complementary", { name: "AI 助手" });
       await expect(assistant).toHaveCSS("position", "relative");

@@ -615,17 +615,17 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
             <h2><span className="assistant-icon"><Sparkles size={15} /></span>AI 助手</h2>
             <GalaxyIconButton aria-label="关闭 AI 助手" title="关闭 AI 助手" onClick={onClose}><X size={17} /></GalaxyIconButton>
           </header>
-          <div className="assistant-writing" data-mode={writeMode}>
+          <div className="assistant-writing">
             <GalaxySegmented<WriteMode> label="AI 写入模式" value={writeMode} descriptionId="mnotes-write-mode-description"
               options={[{ value: "manual", label: "手动插入" }, { value: "auto", label: "自动写入" }]}
               onChange={mode => {
                 setWriteMode(mode);
                 try { localStorage.setItem(writeModeKey, mode); } catch {}
               }} />
-            <p id="mnotes-write-mode-description" aria-live="polite">{writeMode === "manual"
-              ? "AI 先在对话中回复，你可以选择要插入笔记的内容。"
-              : "本轮回复完成后，AI 会将正文追加到当前笔记末尾，你仍可编辑或撤销。"}</p>
           </div>
+          <p className="assistant-mode-description" data-mode={writeMode} id="mnotes-write-mode-description" aria-live="polite">{writeMode === "manual"
+            ? "AI 先在对话中回复，你可以选择要插入笔记的内容。"
+            : "本轮回复完成后，AI 会将正文追加到当前笔记末尾，你仍可编辑或撤销。"}</p>
           <div className="assistant-thread">
             <div
               className="assistant-scroll"
