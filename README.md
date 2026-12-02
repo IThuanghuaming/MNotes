@@ -4,7 +4,7 @@ MNotes 是一个在本机运行的中文学习笔记应用。你在富文本编�
 
 Windows 桌面版自带运行环境，下载安装后就能开始写。也可以从源码启动网页版，在浏览器里使用。
 
-**[下载 Windows 安装包](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.0/MNotes-Setup-0.1.0-win-x64.exe)** · [免安装版](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.0/MNotes-win32-x64-0.1.0.zip) · [版本记录与校验文件](https://github.com/IThuanghuaming/MNotes/releases)
+**[下载 Windows 安装包](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.1/MNotes-Setup-0.1.1-win-x64.exe)** · [免安装版](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.1/MNotes-win32-x64-0.1.1.zip) · [版本记录与校验文件](https://github.com/IThuanghuaming/MNotes/releases)
 
 ![MNotes 编辑器与 AI 助手](docs/images/assistant.png)
 
@@ -105,7 +105,7 @@ npm start
 
 | 平台 | 下载 | 验证状态 |
 | --- | --- | --- |
-| Windows x64 | [安装包 EXE](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.0/MNotes-Setup-0.1.0-win-x64.exe) · [免安装 ZIP](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.0/MNotes-win32-x64-0.1.0.zip) | 已在 Windows 11 x64 上测试 |
+| Windows x64 | [安装包 EXE](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.1/MNotes-Setup-0.1.1-win-x64.exe) · [免安装 ZIP](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.1/MNotes-win32-x64-0.1.1.zip) | 已在 Windows 11 x64 上测试 |
 | macOS arm64 | 构建步骤见 [桌面版说明](desktop/README.md#构建) | 暂无公开安装包，尚未在真机验证 |
 
 1. 打开 Windows 安装包，点「下一步」，选择专用的安装文件夹。默认位置是 `%LOCALAPPDATA%\Programs\MNotes`。
@@ -113,10 +113,10 @@ npm start
 3. 创建一篇笔记，输入标题和正文。正文会自动保存。要使用 AI 助手，再进入「设置 → 模型配置」添加你自己的模型。
 4. 升级时先退出 MNotes，运行新版本安装包并使用原来的安装位置。备份和恢复入口在「设置 → 关于」。
 
-v0.1.0 的 Windows 安装包未签名，SmartScreen 可能显示提示。可以先下载 [SHA256SUMS.txt](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.0/SHA256SUMS.txt)，再用 PowerShell 检查文件哈希是否一致。
+v0.1.1 的 Windows 安装包未签名，SmartScreen 可能显示提示。可以先下载 [SHA256SUMS.txt](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.1/SHA256SUMS.txt)，再用 PowerShell 检查文件哈希是否一致。
 
 ```powershell
-Get-FileHash .\MNotes-Setup-0.1.0-win-x64.exe -Algorithm SHA256
+Get-FileHash .\MNotes-Setup-0.1.1-win-x64.exe -Algorithm SHA256
 ```
 
 ### 数据与构建
