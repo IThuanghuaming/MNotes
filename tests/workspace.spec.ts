@@ -1753,7 +1753,7 @@ test("全站路由切换支持 ViewTransition 平滑过渡、浏览器前进后�
   await page.goto("/");
   const sidebar = library(page);
   const sidebarVtName = await sidebar.evaluate(el => getComputedStyle(el).viewTransitionName);
-  expect(sidebarVtName).toBe("workspace-sidebar");
+  expect(sidebarVtName).toBe("none");
 
   await sidebar.getByRole("button", { name: "看板", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

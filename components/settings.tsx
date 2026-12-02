@@ -13,6 +13,7 @@ import {
   type ResponseMode,
 } from "@/lib/models";
 import { profileLimits, type Profile } from "@/lib/profile";
+import { About } from "./about";
 import { GalaxyDateTime } from "./galaxy-calendar";
 import {
   GalaxyAvatar,
@@ -28,7 +29,7 @@ import {
   GalaxyTextarea,
 } from "./galaxy-ui";
 
-export type SettingsTab = "models" | "profile" | "data";
+export type SettingsTab = "models" | "profile" | "about";
 type TestState = ModelTest | "running";
 type CatalogState =
   | { status: "idle" }
@@ -703,27 +704,14 @@ function ProfileForm({ onSaved }: { onSaved: (profile: Profile) => void }) {
   );
 }
 
-// 桌面版专有的设置：笔记库的位置、备份和导入，以及版本更新。确认和结果提示由桌面程序的对话框给出。
-type DesktopInfo = Awaited<ReturnType<MNotesDesktopBridge["getInfo"]>>;
-type UpdateResult = Awaited<ReturnType<MNotesDesktopBridge["checkForUpdates"]>>;
-
-function updateText(result: UpdateResult) {
-  if (result.status === "latest") return "已经是最新版本。";
-  if (result.status === "downloading") return `发现新版本 ${result.version}，正在后台下载，完成后会提示重启。`;
-  if (result.status === "downloaded") return `新版本 ${result.version} 已经下载好，重启 MNotes 后生效。`;
-  if (result.status === "error") return `检查更新没有成功：${result.message}`;
-  return result.message ?? "";
-}
-
-function DesktopSettings({ desktop }: { desktop: MNotesDesktopBridge }) {
-  const [info, setInfo] = useState<DesktopInfo>();
+function LibrarySettings({ desktop }: { desktop: MNotesDesktopBridge }) {
+  const [info, setInfo] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [update, setUpdate] = useState("");
 
   useEffect(() => {
     let current = true;
-    void desktop.getInfo().then(value => { if (current) setInfo(value); }, () => {});
+    void desktop.getInfo().then(value => { if (current) setInfo(value.dataDir); }, () => {});
     return () => { current = false; };
   }, [desktop]);
 
@@ -740,78 +728,35 @@ function DesktopSettings({ desktop }: { desktop: MNotesDesktopBridge }) {
     }
   }
 
-  async function checkUpdates() {
-    setBusy(true);
-    setUpdate("正在检查…");
-    try {
-      setUpdate(updateText(await desktop.checkForUpdates()));
-    } catch {
-      setUpdate("检查更新没有成功，请稍后再试。");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <div className="settings-stack">
-      <section className="settings-section" aria-label="数据与备份">
-        <header className="section-header">
+    <section className="settings-section" aria-label="数据与备份">
+      <ul className="gx-card data-actions">
+        <li>
           <div>
-            <h2>数据与备份</h2>
-            <p>桌面版的笔记库保存在这台电脑上，和网页版的笔记库分开。</p>
+            <strong>数据位置</strong>
+            <p className="data-path">{info ?? "正在读取…"}</p>
           </div>
-        </header>
-        <ul className="gx-card data-actions">
-          <li>
-            <div>
-              <strong>数据位置</strong>
-              <p className="data-path">{info?.dataDir ?? "正在读取…"}</p>
-            </div>
-            <div className="data-buttons">
-              <GalaxySurfaceButton type="button" onClick={() => void desktop.openDataFolder()}>打开文件夹</GalaxySurfaceButton>
-              <GalaxySurfaceButton type="button" disabled={busy} onClick={() => void run(desktop.changeDataLocation)}>更改位置…</GalaxySurfaceButton>
-            </div>
-          </li>
-          <li>
-            <div>
-              <strong>备份当前笔记库</strong>
-              <p>生成一份完整的副本，保存在数据位置的 backups 目录里。</p>
-            </div>
-            <GalaxySurfaceButton type="button" disabled={busy} onClick={() => void run(desktop.backupLibrary)}>立即备份</GalaxySurfaceButton>
-          </li>
-          <li>
-            <div>
-              <strong>导入笔记库快照</strong>
-              <p>用一份旧笔记库的快照或备份整体替换当前的笔记。替换前会核对内容，并自动备份现有的笔记库。</p>
-            </div>
-            <GalaxySurfaceButton type="button" disabled={busy} onClick={() => void run(desktop.importLibrary)}>选择文件…</GalaxySurfaceButton>
-          </li>
-        </ul>
-        <p className="data-notice" role="status">{notice}</p>
-      </section>
-
-      <section className="settings-section" aria-label="版本与更新">
-        <header className="section-header">
+          <div className="data-buttons">
+            <GalaxySurfaceButton type="button" disabled={busy} onClick={() => void run(desktop.changeDataLocation)}>更改位置…</GalaxySurfaceButton>
+          </div>
+        </li>
+        <li>
           <div>
-            <h2>版本与更新</h2>
-            <p>{info?.updateUnavailable
-              ? "升级时安装新版本，覆盖原来的程序即可，笔记库不受影响。"
-              : "有新版本时会在后台下载，下载好后提示重启。更新不会改动笔记库。"}</p>
+            <strong>备份当前笔记库</strong>
+            <p>生成一份完整的副本，保存在数据位置的 backups 目录里。</p>
           </div>
-        </header>
-        <ul className="gx-card data-actions">
-          <li>
-            <div>
-              <strong>当前版本 {info?.version ?? ""}</strong>
-              <p role="status">{update || info?.updateUnavailable || "启动后会自动检查更新。"}</p>
-            </div>
-            {info && !info.updateUnavailable && (
-              <GalaxySurfaceButton type="button" disabled={busy} onClick={() => void checkUpdates()}>检查更新</GalaxySurfaceButton>
-            )}
-          </li>
-        </ul>
-      </section>
-    </div>
+          <GalaxySurfaceButton type="button" disabled={busy} onClick={() => void run(desktop.backupLibrary)}>立即备份</GalaxySurfaceButton>
+        </li>
+        <li>
+          <div>
+            <strong>导入笔记库快照</strong>
+            <p>用一份旧笔记库的快照或备份整体替换当前的笔记。替换前会核对内容，并自动备份现有的笔记库。</p>
+          </div>
+          <GalaxySurfaceButton type="button" disabled={busy} onClick={() => void run(desktop.importLibrary)}>选择文件…</GalaxySurfaceButton>
+        </li>
+      </ul>
+      {notice && <p className="data-notice" role="status">{notice}</p>}
+    </section>
   );
 }
 
@@ -824,25 +769,27 @@ export function Settings({ tab, onTab, onProfile }: {
 }) {
   // 桌面桥接只在 Electron 里存在。服务端渲染和浏览器里都当作没有，避免水合不一致。
   const desktop = useSyncExternalStore(noSubscription, () => window.mnotesDesktop, () => undefined);
-  const shown: SettingsTab = tab === "data" && !desktop ? "models" : tab;
+  const shown = tab;
   return (
     <main className="page" aria-label="设置">
       <div className="page-inner">
         <header className="page-header">
           <div>
             <h1>设置</h1>
-            <p>{desktop ? "管理 AI 模型、个人资料和桌面版。" : "管理 AI 模型和个人资料。"}</p>
+            <p>{shown === "about" ? "查看应用版本、更新与公开感谢名单。" : "管理 AI 模型和个人资料。"}</p>
           </div>
           <GalaxySegmented label="设置分类" value={shown} onChange={onTab}
             options={[
               { value: "models", label: "模型配置" },
               { value: "profile", label: "个人资料" },
-              ...(desktop ? [{ value: "data" as const, label: "桌面版" }] : []),
+              { value: "about", label: "关于" },
             ]} />
         </header>
         <ViewTransition key={shown} enter="page-enter" exit="page-exit" default="none">
           <div>
-            {shown === "models" ? <Models /> : shown === "profile" ? <ProfileForm onSaved={onProfile} /> : <DesktopSettings desktop={desktop!} />}
+            {shown === "models" && <Models />}
+            {shown === "profile" && <ProfileForm onSaved={onProfile} />}
+            {shown === "about" && <About desktop={desktop}>{desktop && <LibrarySettings desktop={desktop} />}</About>}
           </div>
         </ViewTransition>
       </div>

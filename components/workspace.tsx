@@ -622,7 +622,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           className={`library ${sidebar ? "" : "library-collapsed"}`}
           aria-label="笔记列表"
           data-ready={ready || undefined}
-          style={{ "--library-width": width + "px", viewTransitionName: "workspace-sidebar" } as CSSProperties}
+          style={{ "--library-width": width + "px" } as CSSProperties}
         >
           <div className="library-brand">
             <div className="brand">
@@ -1198,7 +1198,7 @@ export function SettingsView() {
   const searchParams = useSearchParams();
   const { setProfile } = useWorkspace();
   const requested = searchParams.get("tab");
-  const tab: SettingsTab = requested === "profile" || requested === "data" ? requested : "models";
+  const tab: SettingsTab = requested === "data" ? "about" : requested === "profile" || requested === "about" ? requested : "models";
 
   function handleTab(next: SettingsTab) {
     if (next === tab) return;

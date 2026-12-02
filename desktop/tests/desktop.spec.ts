@@ -115,10 +115,10 @@ const dialogs = (app: ElectronApplication) =>
 const setDialogResponse = (app: ElectronApplication, response: number) =>
   app.evaluate((_electron, value) => { (globalThis as unknown as { dialogResponse: number }).dialogResponse = value; }, response);
 
-// 备份、导入和数据位置的入口在「设置 → 桌面版」。
+// 备份、导入和数据位置的入口在「设置 → 关于」。
 async function dataAction(page: Page, name: string) {
   await library(page).getByRole("button", { name: "设置", exact: true }).click();
-  await page.getByRole("main", { name: "设置" }).getByRole("button", { name: "桌面版" }).click();
+  await page.getByRole("main", { name: "设置" }).getByRole("button", { name: "关于" }).click();
   await page.getByRole("region", { name: "数据与备份" }).getByRole("button", { name }).click();
 }
 
@@ -361,9 +361,7 @@ test("笔记库可以搬到别的文件夹，核对无误后才清理原位置",
   await dataAction(page, "更改位置…");
   await expect.poll(() => dialogs(app)).toEqual([{ message: "不能使用这个文件夹", detail: "请选择一个空文件夹。" }]);
   expect(existsSync(pointer)).toBe(false);
-  const updates = page.getByRole("region", { name: "版本与更新" });
-  await expect(updates.getByText(info.updateUnavailable!)).toBeVisible();
-  await expect(updates.getByRole("button", { name: "检查更新" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "检查更新" })).toBeVisible();
 
   // 空文件夹：确认后应用退出，下次启动时完成搬移。
   const target = join(scratch, "新的 数据位置");
@@ -384,8 +382,18 @@ test("笔记库可以搬到别的文件夹，核对无误后才清理原位置",
   expect(JSON.parse(readFileSync(pointer, "utf8"))).toEqual({ dir: target });
   expect(await page.evaluate(() => [localStorage.getItem("mnotes:theme"), document.documentElement.dataset.theme])).toEqual(["dark", "dark"]);
   await library(page).getByRole("button", { name: "设置", exact: true }).click();
-  await page.getByRole("main", { name: "设置" }).getByRole("button", { name: "桌面版" }).click();
+  await page.getByRole("main", { name: "设置" }).getByRole("button", { name: "关于" }).click();
   await expect(page.getByRole("region", { name: "数据与备份" }).getByText(target)).toBeVisible();
+  await app.evaluate(({ shell }) => {
+    shell.openPath = async folder => {
+      (globalThis as typeof globalThis & { openedDataFolder?: string }).openedDataFolder = folder;
+      return "";
+    };
+  });
+  await page.getByRole("button", { name: "关于", exact: true }).click();
+  await page.getByRole("button", { name: "打开数据目录", exact: true }).click();
+  await expect.poll(() => app.evaluate(() =>
+    (globalThis as typeof globalThis & { openedDataFolder?: string }).openedDataFolder)).toBe(join(target, "data"));
   expect(readFileSync(join(occupied, "别的文件.txt"), "utf8")).toBe("不能被动到");
   await closeAndWait(app);
 });

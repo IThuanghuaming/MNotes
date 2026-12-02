@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import brandIcon from "../desktop/assets/icon.png";
 
 /*
  * Reusable UI primitives adapted from https://github.com/uiverse-io/galaxy (MIT License):
@@ -27,7 +28,7 @@ import { createPortal } from "react-dom";
  */
 
 export function GalaxyBrandMark() {
-  return <img className="brand-mark" src="/favicon.ico" width={28} height={28} alt="" />;
+  return <img className="brand-mark" src={brandIcon.src} width={28} height={28} alt="" />;
 }
 
 export function GalaxyInput({ className = "", inline, ...props }: ComponentPropsWithRef<"input"> & { inline?: boolean }) {
@@ -524,9 +525,12 @@ export function GalaxyField({ label, hint, className = "", children }: {
 
 export function GalaxyAvatar({ name, src, size = 32 }: { name: string; src: string; size?: number }) {
   const initial = Array.from(name.trim())[0]?.toUpperCase();
+  const [failedSrc, setFailedSrc] = useState("");
   return (
     <span className="gx-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} aria-hidden="true">
-      {src ? <img src={src} alt="" /> : initial ?? <UserRound size={Math.round(size * 0.54)} />}
+      {src && src !== failedSrc
+        ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedSrc(src)} />
+        : initial ?? <UserRound size={Math.round(size * 0.54)} />}
     </span>
   );
 }
