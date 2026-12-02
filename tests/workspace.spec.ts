@@ -1361,6 +1361,21 @@ test("中小屏保留正文宽度，并可从抽屉打开目录、笔记列表�
       const assistant = page.getByRole("complementary", { name: "AI 助手" });
       await expect(assistant).toHaveCSS("position", "relative");
       await expect(library(page)).toHaveClass(/library-collapsed/);
+      const formats = page.getByRole("toolbar", { name: "正文格式" });
+      for (const name of ["插入", "更多格式"]) {
+        const toggle = formats.getByRole("button", { name, exact: true });
+        await toggle.click();
+        const panel = formats.locator("#" + await toggle.getAttribute("aria-controls"));
+        await expect(panel).toHaveCSS("transition-property", /grid-template-rows/);
+        await expect.poll(() => panel.evaluate(el => {
+          const row = el.getBoundingClientRect();
+          const editor = el.closest(".editor-pane")!.getBoundingClientRect();
+          const mode = document.querySelector(".assistant-writing")!.getBoundingClientRect();
+          return [row.left - editor.left, row.right - editor.right, row.top - mode.bottom];
+        })).toEqual([0, 0, 0]);
+      }
+      await formats.getByRole("button", { name: "更多格式" }).press("Enter");
+      await expect(formats.getByRole("button", { name: "斜体", exact: true })).toBeHidden();
       await body(page).click();
       await expect(body(page)).toBeFocused();
       await expect(assistant).toBeVisible();

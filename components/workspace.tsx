@@ -223,6 +223,18 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const query = search.trim();
 
   useEffect(() => {
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    function acknowledgeClick(event: MouseEvent) {
+      if (reducedMotion.matches || !(event.target instanceof Element)) return;
+      const control = event.target.closest<HTMLElement>('button, a[href], summary, input:is([type="checkbox"], [type="radio"]), [role="button"], [role="combobox"], [role="option"], [role="tab"], [role="menuitem"]');
+      if (!control || control.matches(':disabled, [aria-disabled="true"]')) return;
+      control.animate([{ scale: "0.975" }, { scale: "1" }], { duration: 150, easing: "ease-out" });
+    }
+    document.addEventListener("click", acknowledgeClick, true);
+    return () => document.removeEventListener("click", acknowledgeClick, true);
+  }, []);
+
+  useEffect(() => {
     setOptimisticPath(null);
   }, [pathname]);
 

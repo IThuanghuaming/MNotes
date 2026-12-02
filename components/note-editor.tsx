@@ -93,6 +93,16 @@ function readBookmarks(key: string): Bookmarks {
   }
 }
 
+function ToolDisclosure({ id, open, className, children }: {
+  id: string; open: boolean; className: string; children: ReactNode;
+}) {
+  return (
+    <div className="tool-disclosure" id={id} data-open={open || undefined}>
+      <div className={className}>{children}</div>
+    </div>
+  );
+}
+
 function ToolbarButton({ label, active, disabled, onClick, children }: {
   label: string; active?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode;
 }) {
@@ -977,7 +987,7 @@ export function NoteEditor({
                 if (moreActionsOpen) setExportMenuOpen(false);
               }}
             ><MoreHorizontal size={15} />更多</GalaxySurfaceButton>
-            <div className="editor-secondary-actions" id="mnotes-editor-actions" data-open={moreActionsOpen || undefined}>
+            <ToolDisclosure className="editor-secondary-actions" id="mnotes-editor-actions" open={moreActionsOpen}>
               {folders.length > 0 && (
                 <GalaxySelect
                   size="sm"
@@ -1006,7 +1016,7 @@ export function NoteEditor({
               <GalaxyIconButton type="button" aria-label="删除当前笔记" title="删除当前笔记" onClick={onDelete}>
                 <Trash2 size={16} />
               </GalaxyIconButton>
-            </div>
+            </ToolDisclosure>
           </div>
         </header>
 
@@ -1043,7 +1053,7 @@ export function NoteEditor({
                 setFormatGroup(formatGroup === "extra" ? undefined : "extra");
               }}
             ><MoreHorizontal size={17} /></GalaxyIconButton>
-            <div className="format-group" id="mnotes-extra-formats" data-open={formatGroup === "extra" || undefined}>
+            <ToolDisclosure className="format-group" id="mnotes-extra-formats" open={formatGroup === "extra"}>
               <ToolbarButton label="一级标题" active={tools?.h1} disabled={!editor} onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}><Heading1 size={17} /></ToolbarButton>
               <ToolbarButton label="二级标题" active={tools?.h2} disabled={!editor} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17} /></ToolbarButton>
               <ToolbarButton label="斜体" active={tools?.italic} disabled={!editor} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={16} /></ToolbarButton>
@@ -1058,8 +1068,8 @@ export function NoteEditor({
               }}><Code2 size={16} /></ToolbarButton>
               <ToolbarButton label="撤销" disabled={!tools?.undo} onClick={() => editor?.chain().focus().undo().run()}><Undo2 size={16} /></ToolbarButton>
               <ToolbarButton label="重做" disabled={!tools?.redo} onClick={() => editor?.chain().focus().redo().run()}><Redo2 size={16} /></ToolbarButton>
-            </div>
-            <div className="format-group format-insert-group" id="mnotes-insert-formats" data-open={formatGroup === "insert" || undefined}>
+            </ToolDisclosure>
+            <ToolDisclosure className="format-group format-insert-group" id="mnotes-insert-formats" open={formatGroup === "insert"}>
               <button
                 ref={tableBtnRef} type="button" title="插入表格" aria-label="插入表格"
                 aria-expanded={tablePickerOpen} aria-pressed={tools?.table || tablePickerOpen}
@@ -1079,7 +1089,7 @@ export function NoteEditor({
                   if (mode) setMarkupEdit({ kind: "insertFormula", mode, value: "" });
                 }}
               />
-            </div>
+            </ToolDisclosure>
             {tools?.code && (
               <GalaxySelect
                 size="sm" ariaLabel="代码语言" value={languageValue} options={languageOptions}
