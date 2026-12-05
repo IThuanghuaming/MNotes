@@ -104,6 +104,10 @@ function start() {
     if (!fromApp(event)) return;
     flushWaiters.get(id)?.(result);
   });
+  ipcMain.handle("desktop:edit", (event, action) => {
+    if (!fromApp(event) || !["copy", "cut", "paste", "selectAll"].includes(action)) return;
+    event.sender[action]();
+  });
   ipcMain.handle("desktop:print-note-pdf", (event, noteId) => {
     if (!fromApp(event) || typeof noteId !== "string" || !/^[\w-]{1,64}$/.test(noteId)) {
       throw new Error("invalid request");

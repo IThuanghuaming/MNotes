@@ -40,6 +40,7 @@ ipcRenderer.on("desktop:flush-request", async (_event, id) => {
 
 contextBridge.exposeInMainWorld("mnotesDesktop", {
   platform: process.platform,
+  edit: action => ipcRenderer.invoke("desktop:edit", action),
   onBeforeClose(handler) {
     beforeClose = handler;
     return () => {

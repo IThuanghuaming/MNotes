@@ -93,6 +93,11 @@ function openDatabase() {
       updated_at INTEGER NOT NULL,
       version INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS chat_turns (
+      seq INTEGER PRIMARY KEY, note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+      turn_id TEXT NOT NULL, payload TEXT NOT NULL, UNIQUE(note_id, turn_id)
+    );
+    CREATE INDEX IF NOT EXISTS chat_note_seq ON chat_turns(note_id,seq);
     CREATE TABLE IF NOT EXISTS folders (
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL,
@@ -175,6 +180,25 @@ function openDatabase() {
 
 const database = globalThis as typeof globalThis & { mnotesDb?: ReturnType<typeof openDatabase> };
 const db = () => (database.mnotesDb ??= openDatabase());
+
+export function chatPage(id: string, before: number) {
+  const rows = db().$client.prepare("SELECT seq,payload FROM chat_turns WHERE note_id=? AND seq<? ORDER BY seq DESC LIMIT 51")
+    .all(id, before) as { seq: number; payload: string }[];
+  const page = rows.slice(0, 50).reverse();
+  return { history: page.map(row => JSON.parse(row.payload)), before: rows.length > 50 ? page[0].seq : null };
+}
+
+export function saveChatTurn(id: string, turnId: string, payload: string, legacy: boolean) {
+  const conflict = legacy ? "DO NOTHING" : "DO UPDATE SET payload=excluded.payload";
+  return db().$client.prepare(`INSERT INTO chat_turns(note_id,turn_id,payload)
+    SELECT id,?,? FROM notes WHERE id=? AND deleted_at IS NULL
+    ON CONFLICT(note_id,turn_id) ${conflict}`).run(turnId,payload,id);
+}
+
+export function finishChatTurn(noteId: string, turnId: string, answer: string, sources: unknown[], web: unknown[]) {
+  db().$client.prepare("UPDATE chat_turns SET payload=json_patch(payload, ?) WHERE note_id=? AND turn_id=?")
+    .run(JSON.stringify({ answer, sources, web, interrupted: null }), noteId, turnId);
+}
 
 const summary = {
   id: notes.id, title: notes.title, updatedAt: notes.updatedAt, createdAt: notes.createdAt,

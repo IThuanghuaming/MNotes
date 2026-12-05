@@ -1585,3 +1585,10 @@ body:has(.note-color-panel) .ask-selection { visibility: hidden; }
     animation-delay: 0s !important;
   }
 }
+
+.note-context { position: fixed; z-index: 58; width: 232px; max-height: calc(100dvh - 12px); overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: 0 6px 24px #0002; font-size: 13px; }
+.note-context-row { display: flex; align-items: center; gap: 3px; padding: 3px 0; border-bottom: 1px solid #8883; }
+.note-context button, .note-context summary { cursor: pointer; color: inherit; border: 0; border-radius: 5px; background: transparent; padding: 5px 9px; }
+.note-context details > button { display: block; width: 100%; text-align: start; padding-inline-start: 21px; }
+.note-context button:hover, .note-context summary:hover, .note-context [aria-pressed=true] { background: #8882; }
+.note-context button:disabled { opacity: .45; cursor: default; }

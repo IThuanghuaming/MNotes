@@ -152,7 +152,7 @@ test("启动后只监听本机、拒绝无令牌请求，界面完整，笔记�
     const scope = globalThis as unknown as Record<string, unknown>;
     return [typeof scope.require, typeof scope.process];
   })).toEqual(["undefined", "undefined"]);
-  expect(await page.evaluate(() => Object.keys(window.mnotesDesktop!).sort())).toEqual(["backupLibrary", "changeDataLocation", "checkForUpdates", "getInfo", "importLibrary", "onBeforeClose", "openDataFolder", "platform", "printNotePdf"]);
+  expect(await page.evaluate(() => Object.keys(window.mnotesDesktop!).sort())).toEqual(["backupLibrary", "changeDataLocation", "checkForUpdates", "edit", "getInfo", "importLibrary", "onBeforeClose", "openDataFolder", "platform", "printNotePdf"]);
 
   // 没有系统标题栏和菜单栏：页面铺到窗口顶边，顶部留出与窗口按钮等高的可拖动区域。
   expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu() === null)).toBe(process.platform !== "darwin");
@@ -550,6 +550,8 @@ test("导入旧库快照：校验、迁移、备份后替换，密钥不进入�
     for (const [name, text, folderId] of [["快照笔记一", "快照正文一", folder.id], ["快照笔记二", "快照正文二", null], ["快照已删除", "回收站里的正文", null]] as const) {
       const note = await post("/api/notes", { folderId });
       await fetch("/api/notes/" + note.id, { method: "PUT", headers, body: JSON.stringify({ title: name, content: doc(text), version: note.version }) });
+      await fetch("/api/notes/" + note.id + "/chat", { method: "PUT", headers,
+        body: JSON.stringify({ id: "轮次一", prompt: name, answer: "随库恢复的回答", sources: [] }) });
       if (name === "快照已删除") await fetch("/api/notes/" + note.id, { method: "DELETE" });
     }
   });
@@ -642,6 +644,8 @@ test("导入旧库快照：校验、迁移、备份后替换，密钥不进入�
   expect(imported.prepare("SELECT name FROM folders").pluck().all()).toEqual(["资料夹"]);
   expect(imported.prepare("SELECT f.name FROM notes n JOIN folders f ON f.id = n.folder_id WHERE n.title = '快照笔记一'").pluck().get()).toBe("资料夹");
   expect(imported.prepare("SELECT content FROM notes WHERE title = '快照笔记二'").pluck().get()).toContain("快照正文二");
+  expect(imported.prepare("SELECT json_extract(payload, '$.prompt') FROM chat_turns ORDER BY seq").pluck().all())
+    .toEqual(["快照笔记一", "快照笔记二", "快照已删除"]);
   expect(imported.prepare("SELECT count(*) FROM ai_usage").pluck().get()).toBe(usageBefore);
   expect(imported.prepare("SELECT count(*) FROM activity").pluck().get()).toBeGreaterThan(0);
   imported.close();
@@ -765,7 +769,7 @@ test("配置测试模型后可测试连接、流式回复、取消，并手动�
   const fixturePort = 32_410;
   const fixture = await startFixture(fixturePort);
   const userData = newUserData();
-  const { app, page } = await launch(userData);
+  let { app, page } = await launch(userData);
   let closed = false;
   try {
     await library(page).getByRole("button", { name: "设置", exact: true }).click();
@@ -800,7 +804,17 @@ test("配置测试模型后可测试连接、流式回复、取消，并手动�
     };
 
     // 流式回复：生成期间没有插入按钮，正文保持原样，完成后手动插入。
-    await send("流式验收");
+    const input = page.getByRole("textbox", { name: "提示词" });
+    const previous = await app.evaluate(({ clipboard }) => clipboard.readText());
+    try {
+      await app.evaluate(({ clipboard }) => clipboard.writeText("流式验收\\n第二行"));
+      await input.click({ button: "right" });
+      await page.getByRole("menu").getByRole("button", { name: "粘贴" }).click();
+      await expect(input).toHaveValue("流式验收\\n第二行");
+      await page.getByRole("button", { name: "发送", exact: true }).click();
+    } finally {
+      await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previous);
+    }
     await expect(reply.locator(".chat-rich")).toContainText("链表反转", { timeout: 10_000 });
     await expect(body(page)).toHaveText("");
     const insert = reply.getByRole("button", { name: "插入笔记", exact: true });
@@ -815,6 +829,34 @@ test("配置测试模型后可测试连接、流式回复、取消，并手动�
     await page.getByRole("button", { name: "取消", exact: true }).click();
     await expect(page.getByText(/取消，可以重新发送/)).toBeVisible();
     await expect(page.getByRole("article", { name: "AI 回复" }).getByRole("button", { name: "插入笔记" })).toHaveCount(1);
+    await createNote(page, "另一篇桌面笔记");
+    if (!await assistant.isVisible()) await page.getByRole("button", { name: "AI 助手", exact: true }).click();
+    await send("仅属于第二篇的问题");
+    await expect(reply.getByRole("button", { name: "插入笔记", exact: true })).toBeVisible();
+    await closeAndWait(app);
+    ({ app, page } = await launch(userData));
+    for (const [note, question, other] of [
+      ["桌面 AI 验收", "流式验收", "仅属于第二篇的问题"],
+      ["另一篇桌面笔记", "仅属于第二篇的问题", "流式验收"],
+    ]) {
+      await library(page).getByRole("button", { name: new RegExp(note) }).click();
+      if (!await page.getByRole("textbox", { name: "提示词" }).isVisible())
+        await page.getByRole("button", { name: "AI 助手", exact: true }).click();
+      const log = page.getByRole("log", { name: "对话记录" });
+      await expect(log).toContainText(question);
+      await expect(log).toContainText("链表反转");
+      await expect(log).not.toContainText(other);
+    }
+    await page.getByRole("button", { name: "关闭 AI 助手" }).click();
+    await body(page).click({ button: "right" });
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await menu.screenshot({ path: test.info().outputPath("editor-context-menu.png") });
+    await menu.getByText("插入", { exact: true }).click();
+    await menu.getByRole("button", { name: "表格", exact: true }).click();
+    await page.getByLabel("插入 2 行 3 列表格").click();
+    await expect(body(page).locator("tr")).toHaveCount(2);
+    await expect(body(page).locator("tr").first().locator("td,th")).toHaveCount(3);
     await closeAndWait(app);
     closed = true;
   } finally {

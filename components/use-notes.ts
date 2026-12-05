@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Note, NoteContent, NoteSummary } from "@/lib/note";
-import { discardConversation } from "./assistant";
+import { discardConversation, flushConversations } from "./assistant";
 
 type SaveStatus = "saved" | "waiting" | "saving" | "error" | "conflict";
 type Draft = {
@@ -181,7 +181,7 @@ export function useNotes() {
       await Promise.all(pending.map(async draft => {
         do { await flush(draft); } while (draft.status === "waiting" || draft.status === "saving");
       }));
-      return pending.every(draft => !draft.dirty && draft.status === "saved");
+      return await flushConversations() && pending.every(draft => !draft.dirty && draft.status === "saved");
     });
     return () => {
       loadSequence.current++;

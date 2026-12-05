@@ -94,7 +94,7 @@ function migrationProblems(before, after) {
   same("笔记数量", before.notes.total, after.notes?.total);
   same("回收站数量", before.notes.trashed, after.notes?.trashed);
   same("笔记正文", before.digest.content, after.digest.content);
-  const optional = [["folders", "文件夹"], ["aiUsage", "用量记录"], ["trash", "回收站记录"], ["placement", "文件夹归属和排序"]];
+  const optional = [["chat", "AI 对话"], ["folders", "文件夹"], ["aiUsage", "用量记录"], ["trash", "回收站记录"], ["placement", "文件夹归属和排序"]];
   for (const [key, label] of optional) {
     if (before.digest[key]) same(label, before.digest[key], after.digest[key]);
   }

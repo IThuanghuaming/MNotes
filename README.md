@@ -4,7 +4,7 @@ MNotes 是一个在本机运行的中文学习笔记应用。你在富文本编�
 
 Windows 桌面版自带运行环境，下载安装后就能开始写。也可以从源码启动网页版，在浏览器里使用。
 
-**[下载 Windows 安装包](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.2/MNotes-Setup-0.1.2-win-x64.exe)** · [免安装版](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.2/MNotes-win32-x64-0.1.2.zip) · [版本记录与校验文件](https://github.com/IThuanghuaming/MNotes/releases)
+**[下载 Windows 安装包](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.3/MNotes-Setup-0.1.3-win-x64.exe)** · [免安装版](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.3/MNotes-win32-x64-0.1.3.zip) · [版本记录与校验文件](https://github.com/IThuanghuaming/MNotes/releases)
 
 ![MNotes 编辑器与 AI 助手](docs/images/assistant.png)
 
@@ -32,6 +32,9 @@ Windows 桌面版自带运行环境，下载安装后就能开始写。也可以
 **写作**
 
 - 富文本编辑：H1–H6 标题、列表、引用、代码块（带语法高亮）、表格、链接、图片和 LaTeX 公式。输入 `#`、`$$` 等 Markdown 写法会自动转换。
+- AI 助手输入框支持鼠标右键剪切、复制、粘贴和全选，回复区可复制选中文字或整条回复。
+- 每篇笔记的 AI 对话保存在本机笔记库，退出再打开后可继续查看，也可加载更早记录。
+- 笔记正文的右键菜单提供剪贴板、加粗、斜体、调色、高亮、列表和表格等操作。
 - 正文自动保存，带版本冲突保护：另一个窗口保存了更新的版本时不会被覆盖。
 - 标题目录侧栏，可跳转、折叠。笔记列表、目录和 AI 助手三栏的宽度都可以拖动调整。
 - 深色和浅色主题，默认跟随系统。
@@ -105,7 +108,7 @@ npm start
 
 | 平台 | 下载 | 验证状态 |
 | --- | --- | --- |
-| Windows x64 | [安装包 EXE](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.2/MNotes-Setup-0.1.2-win-x64.exe) · [免安装 ZIP](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.2/MNotes-win32-x64-0.1.2.zip) | 已在 Windows 11 x64 上测试 |
+| Windows x64 | [安装包 EXE](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.3/MNotes-Setup-0.1.3-win-x64.exe) · [免安装 ZIP](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.3/MNotes-win32-x64-0.1.3.zip) | 已在 Windows 11 x64 上测试 |
 | macOS arm64 | 构建步骤见 [桌面版说明](desktop/README.md#构建) | 暂无公开安装包，尚未在真机验证 |
 
 1. 打开 Windows 安装包，点「下一步」，选择专用的安装文件夹。默认位置是 `%LOCALAPPDATA%\Programs\MNotes`。
@@ -113,10 +116,10 @@ npm start
 3. 创建一篇笔记，输入标题和正文。正文会自动保存。要使用 AI 助手，再进入「设置 → 模型配置」添加你自己的模型。
 4. 升级时先退出 MNotes，运行新版本安装包并使用原来的安装位置。备份和恢复入口在「设置 → 关于」。
 
-v0.1.2 的 Windows 安装包未签名，SmartScreen 可能显示提示。可以先下载 [SHA256SUMS.txt](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.2/SHA256SUMS.txt)，再用 PowerShell 检查文件哈希是否一致。
+v0.1.3 的 Windows 安装包未签名，SmartScreen 可能显示提示。可以先下载 [SHA256SUMS.txt](https://github.com/IThuanghuaming/MNotes/releases/download/v0.1.3/SHA256SUMS.txt)，再用 PowerShell 检查文件哈希是否一致。
 
 ```powershell
-Get-FileHash .\MNotes-Setup-0.1.2-win-x64.exe -Algorithm SHA256
+Get-FileHash .\MNotes-Setup-0.1.3-win-x64.exe -Algorithm SHA256
 ```
 
 ### 数据与构建

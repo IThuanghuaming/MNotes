@@ -1,6 +1,7 @@
 // 桌面版（Electron）通过 preload 注入的受限桥接。网页版中不存在该对象。
 interface MNotesDesktopBridge {
   platform: string;
+  edit(action: "copy" | "cut" | "paste" | "selectAll"): Promise<void>;
   // 关窗或退出前调用 handler，等待所有草稿写入。返回 false 表示仍有内容未保存成功。
   onBeforeClose(handler: () => Promise<boolean>): () => void;
   printNotePdf(noteId: string): Promise<Uint8Array<ArrayBuffer>>;

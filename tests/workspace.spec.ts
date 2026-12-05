@@ -206,7 +206,7 @@ test("一次发送读取公开 Java 教程，保留来源与代码，再用正�
   await openAssistant(page);
   await expect(page.getByRole("textbox", { name: "网页链接" })).toHaveCount(0);
   await send(page, "公开教程验收：请读取 " + tutorial + "，并用它概括迭代反转。");
-  await expect(page.getByLabel("网址读取状态")).toContainText("已读取");
+  await expect(page.getByLabel("网址读取状态")).toContainText("已读取", { timeout: 18_000 });
   await expect(result(page)).toContainText(/教程中的迭代法/, { timeout: 18_000 });
   await expect(insert(page)).toBeEnabled();
   await insert(page).click();
@@ -817,6 +817,43 @@ test("金额显示两位小数，跨同币种费率先汇总再四舍五入", as
   await expect(card).toContainText("0.00 CNY");
   await expect(page.locator(".ai-call-list").getByText("0.00 USD", { exact: true })).toHaveCount(2);
   await expect(page.locator(".ai-call-list").getByText("0.00 CNY", { exact: true })).toHaveCount(1);
+});
+
+test("正文右键保留原选区并可从调色板修改文字颜色", async ({ page }) => {
+  await page.goto("/");
+  await createNote(page, "右键选区");
+  await body(page).fill("第一段需要改色的文字");
+  await body(page).press("End");
+  for (let i = 0; i < 2; i++) await body(page).press("Shift+ArrowLeft");
+  const point = await page.evaluate(() => {
+    const rect = getSelection()!.getRangeAt(0).getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.getByRole("menu").getByRole("button", { name: "文字颜色" }).click();
+  await page.getByRole("dialog", { name: "文字颜色选色" }).getByRole("button", { name: "红色" }).click();
+  await expect(body(page).locator("[data-text-color]")).toHaveText("文字");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("每篇笔记完整分页保存对话，旧会话重试不覆盖编辑，回收站恢复历史", async ({ request }) => {
+  const note = await (await request.post("/api/notes", { data: {} })).json();
+  const url = "/api/notes/" + note.id;
+  const turn = (i: number) => ({ id: "turn-" + i, prompt: "问题" + i, answer: "回答" + i, sources: [] });
+  for (let i = 1; i <= 52; i++) expect((await request.put(url + "/chat", { data: turn(i) })).ok()).toBeTruthy();
+  await request.put(url + "/chat", { data: { ...turn(1), answer: "修改后的回答" } });
+  await request.put(url + "/chat?legacy", { data: turn(1) });
+  const newest = await (await request.get(url + "/chat")).json();
+  expect(newest.history).toHaveLength(50);
+  expect(newest.history.at(-1)).toMatchObject(turn(52));
+  await request.delete(url);
+  expect((await request.get(url + "/chat")).status()).toBe(404);
+  const trash = await (await request.get("/api/notes/trash")).json();
+  const deletedAt = trash.find((item: { id: string }) => item.id === note.id).deletedAt;
+  await request.post("/api/notes/trash", { data: { id: note.id, deletedAt, action: "restore" } });
+  const older = await (await request.get(url + "/chat?before=" + newest.before)).json();
+  expect(older.history).toEqual([{ ...turn(1), answer: "修改后的回答" }, turn(2)]);
+  expect(older.before).toBeNull();
 });
 
 test("回收站恢复原文件夹和正文，原文件夹删除后恢复到未分类", async ({ page, request }) => {

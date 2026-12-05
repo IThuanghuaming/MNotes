@@ -1,5 +1,6 @@
 "use client";
 
+import { ClipboardItems, ContextMenu, type MenuPoint } from "./context-menu";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { getMarkRange } from "@tiptap/core";
 import { DOMParser as ProseMirrorDOMParser, type Slice } from "@tiptap/pm/model";
@@ -164,6 +165,8 @@ export function NoteEditor({
   const [initial] = useState(() => readBookmarks(storageKey));
   const [quote, setQuote] = useState<Quote | undefined>(initial.quote);
   const [selectionRequest, setSelectionRequest] = useState<SelectionRequest>();
+  const [context, setContext] = useState<MenuPoint>();
+  const tableAnchor = useRef<MenuPoint | undefined>(undefined);
   const [markupEdit, setMarkupEdit] = useState<MarkupEdit>();
   const [askMenu, setAskMenu] = useState<"actions" | "languages">();
   const [askError, setAskError] = useState("");
@@ -627,6 +630,12 @@ export function NoteEditor({
 
   useLayoutEffect(() => {
     if (!tablePickerOpen || !tableBtnRef.current) return;
+    if (tableAnchor.current) {
+      const { x, y } = tableAnchor.current;
+      setTablePopoverPos({ left: Math.max(8, Math.min(x, innerWidth - 256)), top: Math.max(8, Math.min(y, innerHeight - 350)) });
+      tableAnchor.current = undefined;
+      return;
+    }
     const rect = tableBtnRef.current.getBoundingClientRect();
     const left = Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - 256));
     setTablePopoverPos({ top: Math.round(rect.bottom + 6), left });
@@ -1180,7 +1189,58 @@ export function NoteEditor({
                   }
                 }}
               >
-                <EditorContent editor={editor} />
+                <EditorContent editor={editor} onContextMenu={event => {
+                  if (!editor) return;
+                  event.preventDefault();
+                  const point = { x: event.clientX, y: event.clientY };
+                  const hit = editor.view.posAtCoords({ left: point.x, top: point.y });
+                  const { from, to } = editor.state.selection;
+                  if (hit && (hit.pos < from || hit.pos > to || from === to)) editor.commands.setTextSelection(hit.pos);
+                  editor.view.focus();
+                  setContext(point);
+                }} />
+                {context && editor && <ContextMenu point={context} close={() => setContext(undefined)}>
+                  <ClipboardItems editable selected={!editor.state.selection.empty} close={() => setContext(undefined)}
+                    paste={async () => {
+                      const data = new DataTransfer();
+                      for (const item of await navigator.clipboard.read()) for (const type of item.types)
+                        if (type === "text/html" || type === "text/plain") data.setData(type, await (await item.getType(type)).text());
+                      if (!data.types.length) throw new Error();
+                      editor.view.dom.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+                    }} />
+                  <div className="note-context-row">
+                    <button aria-pressed={editor.isActive("bold")} onClick={() => { editor.chain().focus().toggleBold().run(); setContext(undefined); }}><b>加粗</b></button>
+                    <button aria-pressed={editor.isActive("italic")} onClick={() => { editor.chain().focus().toggleItalic().run(); setContext(undefined); }}><i>斜体</i></button>
+                    <NoteColorPicker color={tools?.color} disabled={!tools?.selected} onColor={c => { applyColor("textColor", c); setContext(undefined); }} />
+                    <NoteColorPicker background color={tools?.highlight} disabled={!tools?.selected} onColor={c => { applyColor("highlight", c); setContext(undefined); }} />
+                  </div>
+                  {[
+                    { title: "段落与列表", actions: [
+                      ...headingOptions.map(({ label, value }) => ({ label, run: () => applyHeadingOption(value) })),
+                      { label: "引用", run: () => editor.chain().focus().toggleBlockquote().run() },
+                      { label: "无序列表", run: () => editor.chain().focus().toggleBulletList().run() },
+                      { label: "有序列表", run: () => editor.chain().focus().toggleOrderedList().run() },
+                      { label: "任务列表", run: () => editor.chain().focus().toggleTaskList().run() },
+                    ] },
+                    { title: "插入", actions: [
+                      { label: "链接", run: openLinkModal }, { label: "表格", run: () => { tableAnchor.current = context; setTablePickerOpen(true); } },
+                      { label: "代码块", run: () => editor.chain().focus().toggleCodeBlock().run() },
+                      ...formulaOptions.map(({ label, value }) => ({ label, run: () => setMarkupEdit({ kind: "insertFormula", mode: value, value: "" }) })),
+                    ] },
+                    ...(editor.isActive("table") ? [{ title: "表格操作", actions: [
+                      { label: "上方插行", run: () => editor.commands.addRowBefore() }, { label: "下方插行", run: () => editor.commands.addRowAfter() },
+                      { label: "左侧插列", run: () => editor.commands.addColumnBefore() }, { label: "右侧插列", run: () => editor.commands.addColumnAfter() },
+                      { label: "删除行", run: () => editor.commands.deleteRow() }, { label: "删除列", run: () => editor.commands.deleteColumn() },
+                      { label: "删除表格", run: () => editor.commands.deleteTable() },
+                    ] }] : []),
+                    { title: "编辑", actions: [
+                      { label: "撤销", run: () => editor.commands.undo() }, { label: "重做", run: () => editor.commands.redo() },
+                      { label: "删除选区", run: () => editor.commands.deleteSelection() },
+                    ] },
+                  ].map(group => <details key={group.title}><summary>{group.title}</summary>
+                    {group.actions.map(action => <button key={action.label} onClick={() => { action.run(); setContext(undefined); }}>{action.label}</button>)}
+                  </details>)}
+                </ContextMenu>}
               </div>
             </article>
           </div>
@@ -1197,7 +1257,7 @@ export function NoteEditor({
         </footer>
       </section>
 
-      {selectionAnchor && !linkModal && !tablePickerOpen && !exportMenuOpen && typeof document !== "undefined" && createPortal(
+      {selectionAnchor && !context && !linkModal && !tablePickerOpen && !exportMenuOpen && typeof document !== "undefined" && createPortal(
         <div className="ask-selection"
           ref={askPopupRef}
           data-above={selectionAnchor.placeAbove || undefined}

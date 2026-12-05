@@ -45,6 +45,9 @@ function inspect(file) {
     if (tables.includes("activity")) {
       result.digest.activity = digest(db, "SELECT day, note_id, created, edits FROM activity ORDER BY day, note_id");
     }
+    if (tables.includes("chat_turns")) {
+      result.digest.chat = digest(db, "SELECT seq, note_id, turn_id, payload FROM chat_turns ORDER BY seq");
+    }
     if (tables.includes("ai_usage")) result.digest.aiUsage = digest(db, "SELECT id FROM ai_usage ORDER BY id");
     return result;
   } finally {

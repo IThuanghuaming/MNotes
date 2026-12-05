@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowDownToLine, ArrowUp, BookOpenText, Check, Copy, Globe, Paperclip, Pencil, Sparkles, Square, X } from "lucide-react";
+import { ContextMenu, ClipboardItems, type MenuPoint } from "./context-menu";
 import Link from "next/link";
 import { type CSSProperties, memo, type FormEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -16,7 +17,7 @@ import { assistLimits, exceedsTranslationLimit, translationLimitMessage, attachm
 import { markdown } from "@/lib/markdown";
 
 export type Quote = { key: string; text: string };
-type ChatTurn = Turn & { id: string; sources: Source[]; files?: AttachmentInfo[]; web?: WebStatus[]; selection?: string; written?: boolean };
+type ChatTurn = Turn & { id: string; sources: Source[]; files?: AttachmentInfo[]; web?: WebStatus[]; selection?: string; interrupted?: boolean; written?: boolean };
 type Session = { prompt: string; history: ChatTurn[] };
 type LegacyTurn = Omit<ChatTurn, "id" | "sources"> & { id?: string; source?: Source; sources?: Source[] };
 type Phase = "idle" | "sending" | "generating";
@@ -64,10 +65,35 @@ const emptyConversation: ConversationState = {
   readingFiles: false, fileError: "", error: "", notice: "",
 };
 
+async function storeTurn(id: string, turn: ChatTurn, legacy = false) {
+  const response = await fetch("/api/notes/" + id + "/chat" + (legacy ? "?legacy" : ""), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(turn),
+  });
+  if (!response.ok) throw new Error("对话保存失败，请重试。");
+}
+
 function createConversation(id?: string) {
   let state = id ? { ...emptyConversation, session: loadSession(id) } : emptyConversation;
+  let legacyHistory = state.session.history;
+  const dirty = new Map<string, ChatTurn>();
+  let saving: Promise<boolean> | undefined;
+  function flush(): Promise<boolean> {
+    if (saving) return saving;
+    saving = (async () => {
+      for (const [key, turn] of dirty) {
+        await storeTurn(id!, turn);
+        if (dirty.get(key) === turn) dirty.delete(key);
+        else { const latest = dirty.get(key)!; dirty.delete(key); dirty.set(key, latest); }
+      }
+      return true;
+    })().catch(() => false).finally(() => { saving = undefined; });
+    return saving;
+  }
   const listeners = new Set<() => void>();
   return {
+    flush,
+    clearLegacy() { legacyHistory = []; },
+    save(turn: ChatTurn) { dirty.set(turn.id, { ...turn }); return flush(); },
     request: { current: null as RequestState | null },
     append: undefined as Insertion | undefined,
     deferred: undefined as { turn: ChatTurn; stillCurrent: () => boolean } | undefined,
@@ -79,7 +105,7 @@ function createConversation(id?: string) {
         try {
           const prompt = state.session.prompt ||
             (state.phase !== "idle" && !state.pending?.selection ? state.pending?.prompt ?? "" : "");
-          sessionStorage.setItem("mnotes:ai:" + id, JSON.stringify({ ...state.session, prompt }));
+          sessionStorage.setItem("mnotes:ai:" + id, JSON.stringify({ prompt, history: legacyHistory }));
         } catch {}
       }
       for (const listener of listeners) listener();
@@ -96,6 +122,11 @@ function conversationFor(id: string) {
   const conversation = createConversation(id);
   conversations.set(id, conversation);
   return conversation;
+}
+
+export async function flushConversations() {
+  const results = await Promise.all([...conversations.values()].map(item => item.flush()));
+  return results.every(Boolean);
 }
 
 export function discardConversation(id: string) {
@@ -157,6 +188,27 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
   const conversation = conversationFor(id);
   const { session, pending, phase, files, fileError, readingFiles, error, notice } =
     useSyncExternalStore(conversation.subscribe, conversation.snapshot, serverConversation.snapshot);
+  const [menu, setMenu] = useState<(MenuPoint & { selected: boolean; editable: boolean; answer?: string })>();
+  const [before, setBefore] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoaded(false);
+    void (async () => {
+      const legacy = loadSession(id).history;
+      for (const turn of legacy) await storeTurn(id, turn, true);
+      const response = await fetch("/api/notes/" + id + "/chat");
+      if (!response.ok) throw new Error();
+      const page = await response.json();
+      if (!active) return;
+      conversation.clearLegacy();
+      conversation.set({ session: { ...conversation.snapshot().session, history: page.history }, error: "" });
+      setBefore(page.before);
+      setLoaded(true);
+    })().catch(() => { if (active) conversation.set({ error: "历史记录读取失败，请重试。" }); });
+    return () => { active = false; };
+  }, [conversation, id, reload]);
   const setError = (error: string) => conversation.set({ error });
   const setNotice = (notice: string) => conversation.set({ notice });
   const setFileError = (fileError: string) => conversation.set({ fileError });
@@ -202,6 +254,7 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
     if (onAppend && deferred) {
       conversation.deferred = undefined;
       const written = deferred.stillCurrent() && onAppend(deferred.turn.answer, deferred.turn.sources);
+      void conversation.save({ ...deferred.turn, written }).then(ok => { if (!ok) conversation.set({ error: "对话保存失败，请重试保存。" }); });
       const session = conversation.snapshot().session;
       conversation.set({
         session: { ...session, history: session.history.map(turn => turn.id === deferred.turn.id ? { ...turn, written } : turn) },
@@ -227,11 +280,11 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
   }, [open]);
 
   useEffect(() => {
-    if (!selectionRequest || seenSelection.current === selectionRequest.key) return;
+    if (!loaded || !selectionRequest || seenSelection.current === selectionRequest.key) return;
     seenSelection.current = selectionRequest.key;
     if (current.current) setNotice("请等待当前请求结束，或先取消生成。");
     else void submit(selectionRequest);
-  }, [selectionRequest]);
+  }, [selectionRequest, loaded]);
 
   useEffect(() => {
     if (!ready || resizing) return;
@@ -325,6 +378,7 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
   }
 
   async function submit(action?: SelectionRequest) {
+    if (!loaded) return;
     if (action?.kind === "translate" && exceedsTranslationLimit(action.text)) {
       setError(translationLimitMessage);
       return;
@@ -357,11 +411,13 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
     }
 
     try {
+      if (!await conversation.save({ ...turn, interrupted: true })) throw new Error("对话写入失败");
+      if (!isCurrent()) return;
       const response = await fetch("/api/ai/assist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt, quote: turn.quote ?? "", history: session.history.slice(-assistLimits.turns),
+          noteId: id, turnId: turn.id, prompt, quote: turn.quote ?? "", history: session.history.filter(item => !item.interrupted).slice(-assistLimits.turns),
           action: action?.kind, language: action?.kind === "translate" ? action.language : undefined,
           attachments: draftFiles.map(file => ({ name: file.name, data: file.url.split(",")[1] })),
         }),
@@ -416,7 +472,10 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
               setNotice("本轮等待手动插入。");
             }
           }
-          update({ history: [...conversation.snapshot().session.history, turn].slice(-24) });
+          const saved = await conversation.save(turn);
+          if (!isCurrent()) return;
+          if (!saved) setError("对话保存失败，请重试保存。");
+          update({ history: [...conversation.snapshot().session.history.filter(item => item.id !== turn.id), turn] });
           conversation.set({ pending: undefined, ...(action ? {} : { files: [] }) });
         } else {
           fail("生成连接已中断，可以重新发送。");
@@ -463,8 +522,9 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
     const answerId = turn.id + "-answer";
     const edit = editing?.id === turn.id ? editing : undefined;
     return (
-      <div className="chat-turn" key={turn.id}>
+      <div className="chat-turn" data-turn={turn.id} key={turn.id}>
         <article className="chat-user" aria-label="你的消息" data-ready-message={ready && !turn.selection ? userId : undefined}>
+          {turn.interrupted && <p className="chat-write-status">本轮已中断，可重新提问。</p>}
           {turn.quote && <blockquote className="chat-quote">{turn.quote}</blockquote>}
           <p data-message-body>{turn.prompt}</p>
           {!!turn.files?.length && <ul className="chat-attachments" aria-label="已发送附件">
@@ -472,7 +532,7 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
           </ul>}
           {ready && turn.prompt && !turn.selection && controls(turn.prompt.replace(/\n/g, "  \n"), [])}
         </article>
-        {(ready || turn.answer || turn.sources.length > 0 || turn.web?.length || running) && (
+        {!turn.interrupted && (ready || turn.answer || turn.sources.length > 0 || turn.web?.length || running) && (
           <article className="chat-reply" aria-label="AI 回复"
             data-ready-message={ready && !edit && !turn.selection && !turn.written ? answerId : undefined}>
             <header className="chat-byline">
@@ -535,6 +595,7 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
                       type="button"
                       disabled={!edit.text.trim()}
                       onClick={() => {
+                        void conversation.save({ ...turn, answer: edit.text }).then(ok => { if (!ok) setError("对话保存失败，请重试保存。"); });
                         update({ history: conversation.snapshot().session.history.map(item =>
                           item.id === turn.id ? { ...item, answer: edit.text } : item) });
                         setEditing(undefined);
@@ -564,7 +625,19 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
   return (
     <>
       <div className="assistant-backdrop" data-open={open} aria-hidden="true" onClick={onClose} />
-      <aside
+      <aside onContextMenu={event => {
+        if (!window.mnotesDesktop) return;
+        const target = event.target as HTMLElement;
+        const input = target.closest("textarea");
+        const article = target.closest("article");
+        if ((!input && !article) || input?.disabled) return;
+        event.preventDefault();
+        if (input) input.focus();
+        const answer = article?.classList.contains("chat-reply")
+          ? session.history.find(turn => turn.id === article.closest<HTMLElement>(".chat-turn")?.dataset.turn)?.answer : undefined;
+        setMenu({ x: event.clientX, y: event.clientY, editable: !!input,
+          selected: input ? input.selectionStart !== input.selectionEnd : !!window.getSelection()?.toString(), answer });
+      }}
         ref={panelRef}
         className="assistant"
         aria-label="AI 助手"
@@ -646,6 +719,19 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
                   <p>直接提问，或把公开网页链接放进消息中一起发送。</p>
                 </div>
               )}
+              {!loaded && error && <button onClick={() => setReload(value => value + 1)}>重新加载</button>}
+              {before && <button onClick={async () => {
+                try {
+                  const response = await fetch("/api/notes/" + id + "/chat?before=" + before);
+                  if (!response.ok) throw new Error();
+                  const page = await response.json();
+                  const current = conversation.snapshot().session;
+                  const known = new Set(current.history.map(turn => turn.id));
+                  update({ history: [...page.history.filter((turn: ChatTurn) => !known.has(turn.id)), ...current.history] });
+                  setBefore(page.before);
+                } catch { setError("历史记录读取失败，请重试。"); }
+              }}>加载更早对话</button>}
+              {error.includes("重试保存") && <button onClick={async () => { if (await conversation.flush()) setError(""); }}>重试保存</button>}
               {session.history.map(turn => renderTurn(turn, true))}
               {pending && renderTurn(pending, false)}
               {error && <p className="inline-error chat-error" role="alert">{error}</p>}
@@ -767,7 +853,7 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
                     className="send-button"
                     aria-label="发送"
                     title="发送"
-                    disabled={configured === false || readingFiles || (!session.prompt.trim() && !files.length)}
+                    disabled={!loaded || configured === false || readingFiles || (!session.prompt.trim() && !files.length)}
                   >
                     <ArrowUp size={17} />
                   </GalaxyPrimaryButton>
@@ -777,6 +863,13 @@ export function Assistant({ id, open, quote, onClearQuote, onClose, onInsert, on
           </form>
         </div>
       </aside>
+      {open && menu && <ContextMenu point={menu} close={() => setMenu(undefined)}>
+        <ClipboardItems selected={menu.selected} editable={menu.editable} close={() => setMenu(undefined)} />
+        {menu.answer && !menu.selected && <button onClick={async () => {
+          try { await navigator.clipboard.writeText(menu.answer!); } catch { setError("复制失败"); }
+          setMenu(undefined);
+        }}>复制整条回复</button>}
+      </ContextMenu>}
     </>
   );
 }

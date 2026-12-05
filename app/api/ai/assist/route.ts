@@ -2,7 +2,7 @@ import { modelError, resolveModel } from "@/lib/ai-config";
 import { measureUsage, type UsageStatus } from "@/lib/ai-usage";
 import { assistLimits as limits, attachmentMime, exceedsTranslationLimit, translationLanguages, translationLimitMessage, type AssistEvent, type Attachment } from "@/lib/assist";
 import { AttachmentReadError, maxAttachmentText, needsAttachmentText, readAttachmentText } from "@/lib/attachment-text";
-import { finishAiUsage, startAiUsage } from "@/lib/db";
+import { finishChatTurn, finishAiUsage, startAiUsage } from "@/lib/db";
 import { markdown } from "@/lib/markdown";
 import { attachmentError, callModel, ModelRequestError, modelPayload, modelService, newModelResult, wasUrlRead } from "@/lib/model-service";
 import { publicPageUrl, readPublicPage, type PublicPage } from "@/lib/public-web-page";
@@ -46,6 +46,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "请输入有效的提示词。" }, { status: 400 });
   }
 
+  const noteId = typeof data.noteId === "string" ? data.noteId : undefined;
+  const turnId = typeof data.turnId === "string" ? data.turnId : undefined;
   let attachments: Attachment[];
   try {
     attachments = readAttachments(data.attachments);
@@ -110,11 +112,13 @@ export async function POST(request: Request) {
       let usageId: string | undefined;
       let status: UsageStatus = "error";
       let answer = "";
+      let web: Extract<AssistEvent, { type: "web" }>["items"] = [];
       function sendWeb(supported: boolean) {
-        if (urls.size) send({ type: "web", items: [...urls].map(url => ({
+        web = [...urls].map(url => ({
           url, status: localPages.has(url) || wasUrlRead(result, url) ? "read" :
             !supported ? "unsupported" : "failed",
-        })) });
+        }));
+        if (web.length) send({ type: "web", items: web });
       }
       try {
         client.throwIfAborted();
@@ -169,7 +173,7 @@ export async function POST(request: Request) {
           send({ type: "delta", text });
         });
         if (!answer.trim()) throw new ModelRequestError("模型没有返回正文，请重试。");
-        if (rangeNote) send({ type: "delta", text: rangeNote });
+        if (rangeNote) { answer += rangeNote; send({ type: "delta", text: rangeNote }); }
         status = "success";
       } catch (error) {
         status = deadline?.aborted ? "timeout" : client.aborted ? "cancelled" : "error";
@@ -194,7 +198,12 @@ export async function POST(request: Request) {
         if (status === "success") {
           for (const source of result.sources.values()) send({ type: "source", source });
           sendWeb(true);
-          send({ type: "done" });
+          try {
+            if (noteId && turnId) finishChatTurn(noteId, turnId, answer, [...result.sources.values()], web);
+            send({ type: "done" });
+          } catch {
+            send({ type: "error", code: "model", message: "本轮回复保存失败，请重试。" });
+          }
         }
         if (!cancel.signal.aborted) controller.close();
       }
